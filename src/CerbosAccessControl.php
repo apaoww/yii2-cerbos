@@ -232,7 +232,7 @@ class CerbosAccessControl extends ActionFilter
         // Map common CRUD actions
         $actionMap = [
             'index' => 'index',
-            'view' => 'read',
+            'view' => 'view',
             'create' => 'create',
             'update' => 'update',
             'delete' => 'delete',
