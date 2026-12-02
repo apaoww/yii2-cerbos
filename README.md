@@ -52,9 +52,6 @@ return [
             'host' => 'localhost:3592', // Your Cerbos server
             'httpHost' => null, // Optional separate HTTP host
             'systemPrefix' => 'imap', // Optional system prefix for resources
-            'projectCode' => 'imap',
-            'db' => 'db', // Use custom database component
-            'authAssignmentTable' => 'ad_sso_admin.auth_assignment',
         ],
     ],
 ];
@@ -79,9 +76,6 @@ return [
     'as access' => [
         'class' => 'apaoww\cerbos\CerbosAccessControl',
         'systemPrefix' => 'imap', // System prefix for all resources
-        'projectCode' => 'imap',
-        'db' => 'db', // Use custom database component
-        'authAssignmentTable' => 'ad_sso_admin.auth_assignment',
         'except' => ['debug/*', 'gii/*'], // Exclude debug and development tools
         'allowActions' => [
             // Public actions that don't require authentication
@@ -281,6 +275,37 @@ $permissions = Yii::$app->cerbos->batchCheckPermissions(
 | `host` | string | `'localhost:3592'` | Cerbos server host and port |
 | `httpHost` | string | `null` | Alternative HTTP host (if different from main host) |
 | `systemPrefix` | string | `null` | System prefix for resource names |
+| `projectCode` | string | `null` | Project code for multi-tenant role filtering in `auth_assignment` |
+| `authAssignmentTable` | string | `'auth_assignment'` | Table name for role assignments |
+| `principalAttributesExtractor` | callable\|null | `null` | Callback `fn($user): array` returning extra `principal.attr` values for Cerbos derived/common roles |
+
+### Common / Derived Roles (`principalAttributesExtractor`)
+
+By default, `CerbosHttpAuth` sends `department`, `email`, and `username` in `principal.attr`. When using Cerbos **derived/common roles** that evaluate custom attributes (e.g. `isActivePrincipalFellow`, `userType`), configure `principalAttributesExtractor` with a dedicated resolver class:
+
+```php
+// common/config/main.php
+'cerbos' => [
+    'class' => \apaoww\cerbos\CerbosHttpAuth::class,
+    'host' => '10.101.244.115:3592',
+    'systemPrefix' => 'laratrain',
+    'projectCode' => 'laratrain',
+    'principalAttributesExtractor' => [\common\components\CerbosPrincipalAttributes::class, 'resolve'],
+],
+```
+
+```php
+// common/components/CerbosPrincipalAttributes.php
+final class CerbosPrincipalAttributes
+{
+    public static function resolve($user): array
+    {
+        return [
+            'isActivePrincipalFellow' => self::isActivePrincipalFellow($user),
+        ];
+    }
+}
+```
 
 ## Cerbos Policy Example
 
