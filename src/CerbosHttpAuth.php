@@ -16,6 +16,11 @@ class CerbosHttpAuth extends Component
     public $projectCode = null; // Project code for multi-tenant role filtering
     public $db = 'db'; // Database component name for role queries
     public $authAssignmentTable = 'auth_assignment'; // Table name for auth assignments
+
+    /**
+     * @var callable|null Optional callback fn($user): array<string, mixed> for extra principal.attr values
+     */
+    public $principalAttributesExtractor = null;
     
     private $httpClient;
     
@@ -49,16 +54,21 @@ class CerbosHttpAuth extends Component
         Yii::info("CerbosHttpAuth: Making HTTP request to Cerbos - Action: {$action}, Resource: {$resourceType}, ID: {$resourceId}", __METHOD__);
         
         try {
+            $resource = [
+                'kind' => $resourceType,
+                'id' => $resourceId ?: 'default',
+            ];
+            if (!empty($resourceAttributes)) {
+                $resource['attr'] = $resourceAttributes;
+            }
+
             $response = $this->httpClient->post('/api/check/resources', [
                 'json' => [
                     'requestId' => 'yii2-' . uniqid(),
                     'principal' => $this->buildPrincipal($user),
                     'resources' => [
                         [
-                            'resource' => [
-                                'kind' => $resourceType,
-                                'id' => $resourceId ?: 'default',
-                            ],
+                            'resource' => $resource,
                             'actions' => [$action],
                         ]
                     ],
@@ -99,16 +109,21 @@ class CerbosHttpAuth extends Component
         }
 
         try {
+            $resource = [
+                'kind' => $resourceType,
+                'id' => $resourceId ?: 'default',
+            ];
+            if (!empty($resourceAttributes)) {
+                $resource['attr'] = $resourceAttributes;
+            }
+
             $response = $this->httpClient->post('/api/check/resources', [
                 'json' => [
                     'requestId' => 'yii2-batch-' . uniqid(),
                     'principal' => $this->buildPrincipal($user),
                     'resources' => [
                         [
-                            'resource' => [
-                                'kind' => $resourceType,
-                                'id' => $resourceId ?: 'default',
-                            ],
+                            'resource' => $resource,
                             'actions' => $actions,
                         ]
                     ],
@@ -159,6 +174,13 @@ class CerbosHttpAuth extends Component
         
         if (isset($user->username)) {
             $attributes['username'] = $user->username;
+        }
+
+        if (is_callable($this->principalAttributesExtractor)) {
+            $extra = call_user_func($this->principalAttributesExtractor, $user);
+            if (is_array($extra)) {
+                $attributes = array_merge($attributes, $extra);
+            }
         }
         
         if (!empty($attributes)) {
